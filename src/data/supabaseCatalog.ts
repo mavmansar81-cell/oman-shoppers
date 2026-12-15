@@ -83,7 +83,21 @@ function warnSupabase(label: string, error: unknown) {
   })
 }
 
+let warnedMissingSupabaseConfig = false
+
 export async function loadSupabaseCatalog(): Promise<SupabaseCatalog> {
+  if (!supabase) {
+    if (!warnedMissingSupabaseConfig) {
+      console.warn('Supabase catalog fallback (configuration)', {
+        code: 'MISSING_CONFIG',
+        message: 'Supabase URL and anon key are required to load the live catalogue',
+        hint: 'Using the existing static catalogue and browser offers',
+      })
+      warnedMissingSupabaseConfig = true
+    }
+    return fallbackCatalog()
+  }
+
   try {
     const [
       masterResult,
