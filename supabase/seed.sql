@@ -1,0 +1,3 @@
+-- Optional seed data for local or development environments.
+-- The application tables are managed in the live Supabase project.
+-- Add INSERT statements here when local seed data is needed.
