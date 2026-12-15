@@ -20,7 +20,7 @@ type SupabaseMasterProduct = {
 type SupabaseBrand = { brand_id: string; brand_name: string }
 type SupabaseCategory = { category_id: string; category_name: string }
 type SupabaseProductType = { product_type_id: string; product_type_name: string }
-type SupabaseCompany = { company_id: string; company_name: string }
+type SupabaseCompany = { company_id: string; company_name: string | null }
 type SupabaseRetailerProduct = {
   retailer_product_id: string
   company_id: string
@@ -158,8 +158,8 @@ export async function loadSupabaseCatalog(): Promise<SupabaseCatalog> {
     const types = new Map(
       ((typeResult.data ?? []) as SupabaseProductType[]).map((row) => [row.product_type_id, row.product_type_name]),
     )
-    const companies = new Map(
-      ((companyResult.data ?? []) as SupabaseCompany[]).map((row) => [row.company_id, row.company_name]),
+    const companies = new Map<string, SupabaseCompany>(
+      ((companyResult.data ?? []) as SupabaseCompany[]).map((row) => [String(row.company_id), row]),
     )
 
     const specifications = (specificationResult.data ?? []) as SupabaseSpecification[]
@@ -210,13 +210,14 @@ export async function loadSupabaseCatalog(): Promise<SupabaseCatalog> {
 
     const offers: Offer[] = retailerRows.map((row) => {
       const product = products.find((item) => item.id === row.master_product_id)
-      const companyName = companies.get(row.company_id) ?? ''
+      const retailerId = String(row.company_id)
+      const companyName = companies.get(retailerId)?.company_name ?? ''
       const images = imagesByRetailer.get(row.retailer_product_id) ?? []
       const specs = (specsByProduct.get(row.master_product_id) ?? []).slice(0, 3)
 
       return {
         productId: row.retailer_product_id,
-        retailerId: row.company_id,
+        retailerId,
         shop: companyName,
         store: companyName,
         type: mapProductType(product?.category ?? 'Audio'),
@@ -261,7 +262,8 @@ export async function loadSupabaseCatalog(): Promise<SupabaseCatalog> {
     const retailersByProduct = new Map<string, Retailer[]>()
     for (const offer of offers) {
       if (!Number.isFinite(offer.listedPrice) || offer.listedPrice <= 0) continue
-      const list = retailersByProduct.get(offer.masterLink?.masterProductId ?? '') ?? []
+      const productId = offer.masterLink?.masterProductId ?? offer.marketSlug ?? ''
+      const list = retailersByProduct.get(productId) ?? []
       list.push({
         shop: offer.shop,
         area: offer.store,
@@ -272,7 +274,7 @@ export async function loadSupabaseCatalog(): Promise<SupabaseCatalog> {
         retailerProductId: offer.productId,
         priceUpdatedAt: null,
       })
-      retailersByProduct.set(offer.marketSlug ?? '', list)
+      retailersByProduct.set(productId, list)
     }
 
     for (const product of products) {

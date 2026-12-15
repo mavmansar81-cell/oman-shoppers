@@ -1,12 +1,13 @@
 import { Link } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import { DeviceDrawing } from '@/components/DeviceDrawing'
-import { lowestPrice, omr, sortedRetailers, type Product } from '@/data/products'
+import { omr, sortedRetailers, type Product } from '@/data/products'
 
 /* One product in the grid. The whole tile is the link, the lowest price is the
    fact, and the retailer count says how much comparing there is behind it. */
 export function ProductTile({ product }: { product: Product }) {
   const rows = sortedRetailers(product)
+  const lowest = rows[0]
   return (
     <Link
       to={`/product/${product.id}`}
@@ -23,9 +24,9 @@ export function ProductTile({ product }: { product: Product }) {
 
       <div className="mt-auto flex min-w-0 items-end justify-between gap-3 pt-4">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">Lowest at {rows[0].shop}</p>
+          <p className="text-xs text-muted-foreground">Lowest at {lowest?.shop ?? ''}</p>
           <p className="font-mono text-lg font-semibold tabular-nums text-saffron-ink">
-            {omr(lowestPrice(product))}
+            {lowest ? omr(lowest.price) : 'No price available'}
           </p>
         </div>
         <span className="inline-flex items-center gap-1 pb-1 text-sm font-medium text-teal-text">
