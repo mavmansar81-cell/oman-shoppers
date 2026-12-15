@@ -7,6 +7,7 @@ import { ProductTile } from '@/components/ProductTile'
 import { CATEGORIES, PRODUCTS, type Category } from '@/data/products'
 import { marketProducts, useOffers } from '@/data/offers'
 import { SEARCH_PAGE_SIZE, pageOf, searchProducts, setSuggestionQuery, useSuggestions } from '@/data/search'
+import { loadSupabaseCatalog, searchSupabaseCatalog, type SupabaseCatalog } from '@/data/supabaseCatalog'
 
 /* Search results. The query lives in the URL, so a result page can be shared,
    reloaded and stepped through a page at a time; the page number is clamped
@@ -17,13 +18,39 @@ export default function Search() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const offers = useOffers()
-  const catalogue = useMemo(() => marketProducts(PRODUCTS, offers), [offers])
+  const [catalog, setCatalog] = useState<SupabaseCatalog>({
+    products: PRODUCTS,
+    offers,
+    source: 'fallback',
+  })
+
+  useEffect(() => {
+    let active = true
+    loadSupabaseCatalog().then((next) => {
+      if (active) setCatalog(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogue = useMemo(
+    () => catalog.source === 'supabase'
+      ? marketProducts(catalog.products, catalog.offers)
+      : marketProducts(PRODUCTS, offers),
+    [catalog, offers],
+  )
   const query = params.get('q') ?? ''
   const asked = Number(params.get('page') ?? '1')
 
   /* Results are scored against the master list, then each product is drawn
      with the rows its shops have actually had approved. */
-  const scored = useMemo(() => searchProducts(query), [query])
+  const scored = useMemo(
+    () => catalog.source === 'supabase'
+      ? searchSupabaseCatalog(query, catalog.products)
+      : searchProducts(query),
+    [catalog, query],
+  )
   const category = (params.get('category') as Category | null) ?? 'All'
   const live = scored
     .map((hit) => {

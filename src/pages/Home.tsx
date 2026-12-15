@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { marketProducts, useOffers } from '@/data/offers'
 import { searchProducts } from '@/data/search'
 import { ProductTile } from '@/components/ProductTile'
 import { DeviceDrawing } from '@/components/DeviceDrawing'
+import { loadSupabaseCatalog, searchSupabaseCatalog, type SupabaseCatalog } from '@/data/supabaseCatalog'
 
 /* The hero's comparison panel: one product, its three shops, cheapest first.
    It straddles the edge of the search block so the screen reads as a tool. */
@@ -82,12 +83,32 @@ export default function Home({ initialQuery = '' }: { initialQuery?: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const live = useOffers()
-  const catalogue = marketProducts(PRODUCTS, live)
+  const [catalog, setCatalog] = useState<SupabaseCatalog>({
+    products: PRODUCTS,
+    offers: live,
+    source: 'fallback',
+  })
+
+  useEffect(() => {
+    let active = true
+    loadSupabaseCatalog().then((next) => {
+      if (active) setCatalog(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogue = catalog.source === 'supabase'
+    ? marketProducts(catalog.products, catalog.offers)
+    : marketProducts(PRODUCTS, live)
 
   /* The field answers from the shared search index — name, brand and barcode,
      tolerating one typo per word — and the category chip narrows it further.
      The full result set lives on /search, 24 to a page. */
-  const results = searchProducts(query)
+  const results = (catalog.source === 'supabase'
+    ? searchSupabaseCatalog(query, catalog.products)
+    : searchProducts(query))
     .map((hit) => catalogue.find((p) => p.id === hit.product.id) ?? hit.product)
     .filter((p) => category === 'All' || p.category === category)
 
